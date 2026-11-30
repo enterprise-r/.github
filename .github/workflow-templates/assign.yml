@@ -10,7 +10,6 @@ permissions: {}
 
 jobs:
   assign:
-    if: ${{ !(github.event.issue || github.event.pull_request).assignees[0] }}
     permissions:
       issues: write
       pull-requests: write
