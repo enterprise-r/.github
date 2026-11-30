@@ -1,0 +1,8 @@
+{
+  "workbench.colorCustomizations": {
+    "statusBar.background": "#9ADD6D",
+    "statusBar.foreground": "#0C040F",
+    "statusBar.border": "#57A125",
+    "statusBarItem.hoverBackground": "#B1E58E"
+  }
+}
