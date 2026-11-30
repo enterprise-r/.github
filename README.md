@@ -8,7 +8,7 @@ never by copying their contents.
 Shared workflows and defaults for the `enterprise-r` organization.
 
 Repositories call the reusable workflows in `.github/workflows/` with a
-thin caller. `fast-forward.yml`, `assign.yml` and `worklines-status.yml`
+thin caller. The fast-forward, assign and Worklines Status workflows
 also run here, on this repository's own events.
 
 A `/ff` comment on a pull request fast-forwards `main` and deletes the
