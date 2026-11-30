@@ -19,5 +19,5 @@ Worklines Status fails if the calling repository has no
 `WORKLINES_TOKEN`. Review events that never change Status do not start
 the job.
 
-Secrets stay in the calling repository, or as organization secrets. They
-are not stored in this repository.
+Secrets stay in the calling repository. They are not stored in this
+repository.
