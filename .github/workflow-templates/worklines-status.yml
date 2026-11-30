@@ -3,8 +3,6 @@ name: Worklines status
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
-  pull_request_review:
-    types: [submitted, dismissed]
 
 permissions: {}
 

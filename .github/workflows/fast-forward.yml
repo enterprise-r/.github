@@ -9,8 +9,9 @@ permissions: {}
 
 jobs:
   fast-forward:
-    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/fast-forward')
+    if: github.event.issue.pull_request && github.event.comment.user.login == 'neg3ntropy' && github.event.comment.body == '/ff'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write

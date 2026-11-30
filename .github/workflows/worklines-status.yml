@@ -5,10 +5,10 @@ on:
     secrets:
       token:
         required: false
+      WORKLINES_TOKEN:
+        required: false
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
-  pull_request_review:
-    types: [submitted, dismissed]
 
 permissions: {}
 
@@ -29,8 +29,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
-            echo "No token; skipped"
-            exit 0
+            echo "::error::WORKLINES_TOKEN missing"
+            exit 1
           fi
           gh api graphql -f id="$PR_NODE_ID" -f query='
             query($id: ID!) {
