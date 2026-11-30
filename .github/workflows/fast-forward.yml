@@ -30,11 +30,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.issue.number }}
         run: |
+          set -euo pipefail
           gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json closingIssuesReferences --jq '
             .closingIssuesReferences[]
             | select(.repository.owner.login + "/" + .repository.name == env.GITHUB_REPOSITORY)
             | .number
-          ' | xargs -r gh issue close --repo "$GITHUB_REPOSITORY" --reason completed
+          ' | xargs -r -n1 gh issue close --repo "$GITHUB_REPOSITORY" --reason completed
       - name: Delete the head branch
         if: steps.fast-forward.outcome == 'success'
         env:
