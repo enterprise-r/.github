@@ -1,0 +1,101 @@
+name: Worklines status
+
+on:
+  workflow_call:
+    secrets:
+      token:
+        required: false
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions: {}
+
+concurrency:
+  group: worklines-status-${{ github.repository }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    if: ${{ github.event.pull_request }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Update Worklines Status
+        env:
+          GH_TOKEN: ${{ secrets.token || secrets.WORKLINES_TOKEN }}
+          PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "No token; skipped"
+            exit 0
+          fi
+          gh api graphql -f id="$PR_NODE_ID" -f query='
+            query($id: ID!) {
+              node(id: $id) {
+                ... on PullRequest {
+                  number
+                  isDraft
+                  state
+                  repository { name }
+                  commits(last: 1) { nodes { commit { committedDate } } }
+                  latestReviews(first: 100) { nodes { state submittedAt } }
+                  projectItems(first: 20) {
+                    nodes {
+                      id
+                      project {
+                        id
+                        number
+                        field(name: "Status") {
+                          ... on ProjectV2SingleSelectField { id options { id name } }
+                        }
+                      }
+                      status: fieldValueByName(name: "Status") {
+                        ... on ProjectV2ItemFieldSingleSelectValue { optionId name }
+                      }
+                    }
+                  }
+                }
+              }
+            }' > pr.json
+
+          jq -r '
+            .data.node as $pr
+            | select($pr.state == "OPEN")
+            | ($pr.projectItems.nodes[] | select(.project.number == 3)) as $item
+            | ($item.project.field.options | map({(.name): .id}) | add) as $o
+            | ["Todo", "In Progress", "Ready for review", "Needs Work", "Approved", "Done"]
+              | map(select($o[.] == null)) as $missing
+            | if $missing != [] then "::error::Missing Status option: \($missing | join(", "))\n" | halt_error(1) else . end
+            | ($item.status.name // "") as $from
+            | ([ $pr.latestReviews.nodes[]? | select(.state == "CHANGES_REQUESTED") | .submittedAt ] | max) as $changes
+            | ($pr.commits.nodes[0].commit.committedDate) as $commit
+            | (if $from == "Approved" or $from == "Done" then null
+               elif $pr.isDraft then "In Progress"
+               elif $from == "" or $from == "Todo" or $from == "In Progress" then "Ready for review"
+               elif $from == "Needs Work" and $changes != null and $commit != null
+                 and ($commit | fromdateiso8601) > ($changes | fromdateiso8601) then "Ready for review"
+               else null end) as $to
+            | select($to != null and $to != $from)
+            | [$item.project.id, $item.id, $item.project.field.id, $o[$to],
+               "\($pr.repository.name)#\($pr.number) \(if $from == "" then "No Status" else $from end) -> \($to)"]
+            | @tsv
+          ' pr.json > move.tsv || true
+
+          if [ ! -s move.tsv ]; then
+            echo "No Status change"
+            exit 0
+          fi
+          IFS=$'\t' read -r project item field option line < move.tsv
+          gh api graphql \
+            -f project="$project" -f item="$item" -f field="$field" -f option="$option" \
+            -f query='
+              mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                updateProjectV2ItemFieldValue(input: {
+                  projectId: $project, itemId: $item, fieldId: $field,
+                  value: { singleSelectOptionId: $option }
+                }) { projectV2Item { id } }
+              }' > /dev/null
+          echo "$line"

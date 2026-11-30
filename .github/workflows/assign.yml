@@ -1,6 +1,13 @@
 name: Assign
 
 on:
+  workflow_call:
+    inputs:
+      assignee:
+        description: Login to assign. Empty means the default.
+        type: string
+        required: false
+        default: ''
   issues:
     types: [opened]
   pull_request_target:
@@ -16,6 +23,12 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: enterprise-r/sys-github-worklines/assign@main
-        with:
-          assignee: ${{ vars.ASSIGNEE }}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ASSIGNEE: ${{ inputs.assignee || vars.ASSIGNEE }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          assignee=${ASSIGNEE:-neg3ntropy}
+          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$NUMBER/assignees" \
+            -f "assignees[]=$assignee" --silent
