@@ -1,0 +1,58 @@
+name: CI (/test) check
+description: >
+  Post or complete a CI (/test) check on the commit that started this
+  run. For workflow_dispatch only, as started by a /test comment.
+inputs:
+  status:
+    description: in_progress at the start of CI; completed at the end.
+    required: true
+  check-run-id:
+    description: Id returned when posting in_progress. Required to complete.
+    required: false
+  conclusion:
+    description: Check conclusion when completing (success, failure, cancelled).
+    required: false
+outputs:
+  check-run-id:
+    description: The check run id, to pass to the completing job.
+    value: ${{ steps.post.outputs.check-run-id }}
+runs:
+  using: composite
+  steps:
+    - id: post
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        STATUS: ${{ inputs.status }}
+        CHECK_RUN_ID: ${{ inputs.check-run-id }}
+        CONCLUSION: ${{ inputs.conclusion }}
+        SHA: ${{ github.sha }}
+        DETAILS: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        EVENT: ${{ github.event_name }}
+      run: |
+        set -euo pipefail
+        if [ "$EVENT" != workflow_dispatch ]; then
+          echo "only for workflow_dispatch (a /test comment), not $EVENT" >&2
+          exit 1
+        fi
+        if [ "$STATUS" = in_progress ]; then
+          id=$(gh api --method POST "repos/$GH_REPO/check-runs" \
+            -f name='CI (/test)' \
+            -f head_sha="$SHA" \
+            -f status=in_progress \
+            -f details_url="$DETAILS" \
+            --jq .id)
+          echo "check-run-id=$id" >> "$GITHUB_OUTPUT"
+        elif [ "$STATUS" = completed ]; then
+          : "${CHECK_RUN_ID:?check-run-id is required to complete}"
+          : "${CONCLUSION:?conclusion is required to complete}"
+          gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_RUN_ID" \
+            -f status=completed \
+            -f conclusion="$CONCLUSION" \
+            -f details_url="$DETAILS" \
+            --silent
+        else
+          echo "status must be in_progress or completed" >&2
+          exit 1
+        fi

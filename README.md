@@ -15,6 +15,11 @@ A `/ff` comment on a pull request fast-forwards `main` and deletes the
 head branch. After a successful land, linked issues in the same
 repository are closed.
 
+A `/test` comment on a pull request starts that repository's CI. The
+run posts a `CI (/test)` check on the head commit, in progress as soon
+as it starts. Repositories add the action in `.github/actions/test-check`
+to their CI, only on `workflow_dispatch`.
+
 Worklines Status fails if the calling repository has no
 `WORKLINES_TOKEN`. Review events that never change Status do not start
 the job.
