@@ -1,0 +1,29 @@
+name: Test
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  test:
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/test' &&
+      (github.event.comment.user.login == github.event.issue.user.login ||
+      contains(github.event.issue.assignees.*.login, github.event.comment.user.login))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Run CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          ref=$(gh pr view "$PR" --json headRefName --jq .headRefName)
+          gh workflow run ci.yml --ref "$ref"
