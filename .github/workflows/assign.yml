@@ -17,7 +17,7 @@ permissions: {}
 
 jobs:
   assign:
-    if: ${{ !(github.event.issue || github.event.pull_request).assignees[0] }}
+    if: ${{ !github.event.issue.assignee && !github.event.pull_request.assignee }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -26,10 +26,7 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ github.token }}
-          ASSIGNEE: ${{ inputs.assignee || vars.ASSIGNEE }}
+          GH_REPO: ${{ github.repository }}
+          ASSIGNEE: ${{ inputs.assignee || vars.ASSIGNEE || 'neg3ntropy' }}
           NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          assignee=${ASSIGNEE:-neg3ntropy}
-          gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$NUMBER/assignees" \
-            -f "assignees[]=$assignee" --silent
+        run: gh api -X POST "repos/$GH_REPO/issues/$NUMBER/assignees" -f "assignees[]=$ASSIGNEE" --silent
