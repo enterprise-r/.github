@@ -9,7 +9,10 @@ permissions: {}
 
 jobs:
   fast-forward:
-    if: github.event.issue.pull_request && github.event.comment.user.login == 'neg3ntropy' && github.event.comment.body == '/ff'
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.body == '/ff' &&
+      github.event.comment.user.login == 'neg3ntropy'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -22,31 +25,20 @@ jobs:
         with:
           merge: true
           comment: on-error
-      # A push fast-forward marks the pull request merged and leaves the
-      # issues named in its body open.
-      - name: Close linked issues
-        if: steps.fast-forward.outcome == 'success'
+      # A push marks the pull request merged, but leaves its issues open and its
+      # head branch in place.
+      - name: Close linked issues and delete the head branch
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
-          gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json closingIssuesReferences --jq '
-            .closingIssuesReferences[]
-            | select(.repository.owner.login + "/" + .repository.name == env.GITHUB_REPOSITORY)
-            | .number
-          ' | xargs -r -n1 gh issue close --repo "$GITHUB_REPOSITORY" --reason completed
-      - name: Delete the head branch
-        if: steps.fast-forward.outcome == 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.issue.number }}
-        run: |
-          set -euo pipefail
-          default=$(gh api "repos/$GITHUB_REPOSITORY" --jq .default_branch)
-          head=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json headRefName -q .headRefName)
-          if [ -z "$head" ] || [ "$head" = "$default" ]; then
-            exit 0
+          gh pr view "$PR" --json closingIssuesReferences,headRefName,baseRefName > pr.json
+          jq -r '.closingIssuesReferences[]
+            | select(.repository.owner.login + "/" + .repository.name == env.GH_REPO)
+            | .number' pr.json | xargs -r -n1 gh issue close --reason completed
+          head=$(jq -r .headRefName pr.json)
+          if [ "$head" != "$(jq -r .baseRefName pr.json)" ]; then
+            gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$head" || echo "Left $head in place"
           fi
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$head" \
-            || echo "Left $head in place"
