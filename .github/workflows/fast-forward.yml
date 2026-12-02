@@ -2,6 +2,10 @@ name: Fast-forward
 
 on:
   workflow_call:
+    outputs:
+      landed:
+        description: true when main was fast-forwarded.
+        value: ${{ jobs.fast-forward.outputs.landed }}
   issue_comment:
     types: [created]
 
@@ -19,6 +23,8 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+    outputs:
+      landed: ${{ steps.fast-forward.outcome == 'success' }}
     steps:
       - id: fast-forward
         uses: sequoia-pgp/fast-forward@ea7628bedcb0b0b96e94383ada458d812fca4979 # v1.0.0
