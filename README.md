@@ -18,7 +18,8 @@ repository are closed.
 A `/test` comment on a pull request starts that repository's CI. The
 run posts a `CI (/test)` check on the head commit, in progress as soon
 as it starts. Repositories add the action in `.github/actions/test-check`
-to their CI, only on `workflow_dispatch`.
+to their CI, only on `workflow_dispatch`. The action accepts a `name`
+input, default `CI (/test)`, so each job can post its own check.
 
 Worklines Status fails if the calling repository has no
 `WORKLINES_TOKEN`. Review events that never change Status do not start
