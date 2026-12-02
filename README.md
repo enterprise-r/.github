@@ -22,9 +22,18 @@ as it starts. Repositories add the action in `.github/actions/test-check`
 to their CI, only on `workflow_dispatch`. The action accepts a `name`
 input, default `CI (/test)`, so each job can post its own check.
 
-Worklines Status fails if the calling repository has no
-`WORKLINES_TOKEN`. Review events that never change Status do not start
-the job.
+Worklines Status moves an open pull request on the org Project
+Worklines when it opens, takes commits or changes draft state:
 
-Secrets stay in the calling repository. They are not stored in this
-repository.
+| Pull request | Status | Moves to |
+|---|---|---|
+| draft | any but Approved, Done | In Progress |
+| not draft | Todo, In Progress, none | Ready for review |
+| not draft | Needs Work, last commit newer than the latest changes requested | Ready for review |
+| any | Approved, Done | stays |
+
+A missing option fails the run. So does a missing `WORKLINES_TOKEN`, which a
+caller passes as `token`. Review events do not start the job.
+
+Secrets live in each repository that runs a workflow, this one included,
+never in a workflow file.

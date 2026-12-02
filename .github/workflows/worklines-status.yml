@@ -5,8 +5,6 @@ on:
     secrets:
       token:
         required: false
-      WORKLINES_TOKEN:
-        required: false
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
 
@@ -18,14 +16,15 @@ concurrency:
 
 jobs:
   sync:
-    if: ${{ github.event.pull_request }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Update Worklines Status
         env:
+          # A caller passes token. This repository's own runs read its secret.
           GH_TOKEN: ${{ secrets.token || secrets.WORKLINES_TOKEN }}
           PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+          PROJECT_NUMBER: 3
         run: |
           set -euo pipefail
           if [ -z "${GH_TOKEN:-}" ]; then
@@ -53,7 +52,7 @@ jobs:
                         }
                       }
                       status: fieldValueByName(name: "Status") {
-                        ... on ProjectV2ItemFieldSingleSelectValue { optionId name }
+                        ... on ProjectV2ItemFieldSingleSelectValue { name }
                       }
                     }
                   }
@@ -61,28 +60,32 @@ jobs:
               }
             }' > pr.json
 
-          jq -r '
+          # Prints one tab-separated move, or nothing when Status stays.
+          jq -r --argjson number "$PROJECT_NUMBER" '
+            # Approved and Done are set by people and never move. A draft is In Progress.
+            # Ready for review follows a draft, no Status, or a fix pushed after the
+            # latest changes requested. Dates are ISO 8601 in UTC, so they compare as text.
+            def next($pr; $from):
+              ([$pr.latestReviews.nodes[] | select(.state == "CHANGES_REQUESTED") | .submittedAt] | max) as $changes
+              | $pr.commits.nodes[0].commit.committedDate as $commit
+              | if $from == "Approved" or $from == "Done" then null
+                elif $pr.isDraft then "In Progress"
+                elif $from == "" or $from == "Todo" or $from == "In Progress" then "Ready for review"
+                elif $from == "Needs Work" and $changes != null and $commit > $changes then "Ready for review"
+                else null end;
+
             .data.node as $pr
             | select($pr.state == "OPEN")
-            | ($pr.projectItems.nodes[] | select(.project.number == 3)) as $item
-            | ($item.project.field.options | map({(.name): .id}) | add) as $o
-            | ["Todo", "In Progress", "Ready for review", "Needs Work", "Approved", "Done"]
-              | map(select($o[.] == null)) as $missing
-            | if $missing != [] then "::error::Missing Status option: \($missing | join(", "))\n" | halt_error(1) else . end
-            | ($item.status.name // "") as $from
-            | ([ $pr.latestReviews.nodes[]? | select(.state == "CHANGES_REQUESTED") | .submittedAt ] | max) as $changes
-            | ($pr.commits.nodes[0].commit.committedDate) as $commit
-            | (if $from == "Approved" or $from == "Done" then null
-               elif $pr.isDraft then "In Progress"
-               elif $from == "" or $from == "Todo" or $from == "In Progress" then "Ready for review"
-               elif $from == "Needs Work" and $changes != null and $commit != null
-                 and ($commit | fromdateiso8601) > ($changes | fromdateiso8601) then "Ready for review"
-               else null end) as $to
+            | $pr.projectItems.nodes[] | select(.project.number == $number)
+            | (.status.name // "") as $from
+            | next($pr; $from) as $to
             | select($to != null and $to != $from)
-            | [$item.project.id, $item.id, $item.project.field.id, $o[$to],
-               "\($pr.repository.name)#\($pr.number) \(if $from == "" then "No Status" else $from end) -> \($to)"]
+            | (first(.project.field.options[] | select(.name == $to) | .id)
+               // error("Missing Status option: \($to)")) as $option
+            | [.project.id, .id, .project.field.id, $option,
+               "\($pr.repository.name)#\($pr.number) \($from | if . == "" then "No Status" else . end) -> \($to)"]
             | @tsv
-          ' pr.json > move.tsv || true
+          ' pr.json > move.tsv
 
           if [ ! -s move.tsv ]; then
             echo "No Status change"
