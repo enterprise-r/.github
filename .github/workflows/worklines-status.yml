@@ -16,6 +16,8 @@ concurrency:
 
 jobs:
   sync:
+    # Dependabot runs get no Actions secrets, and its pull requests stay off the board.
+    if: github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
