@@ -19,8 +19,9 @@ act on the land, since its push starts no other workflow.
 A `/test` comment on a pull request starts that repository's CI. The
 run posts a `CI (/test)` check on the head commit, in progress as soon
 as it starts. Repositories add the action in `.github/actions/test-check`
-to their CI, only on `workflow_dispatch`. The action accepts a `name`
-input, default `CI (/test)`, so each job can post its own check.
+to each CI job, first with `status: in_progress` and last, under
+`always()`, with `status: completed`. It does nothing on any other run.
+The `name` input, default `CI (/test)`, lets each job post its own check.
 
 Worklines Status moves an open pull request on the org Project
 Worklines when it opens, takes commits or changes draft state:

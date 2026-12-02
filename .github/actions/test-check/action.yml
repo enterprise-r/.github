@@ -1,7 +1,8 @@
 name: CI (/test) check
 description: >
   Post or complete a CI (/test) check on the commit that started this
-  run. For workflow_dispatch only, as started by a /test comment.
+  run. Does nothing unless the run is a workflow_dispatch, as a /test
+  comment starts.
 inputs:
   name:
     description: Check run name.
@@ -37,13 +38,10 @@ runs:
         EVENT: ${{ github.event_name }}
       run: |
         set -euo pipefail
-        if [ "$EVENT" != workflow_dispatch ]; then
-          echo "only for workflow_dispatch (a /test comment), not $EVENT" >&2
-          exit 1
-        fi
+        [ "$EVENT" = workflow_dispatch ] || exit 0
         if [ "$STATUS" = in_progress ]; then
           id=$(gh api --method POST "repos/$GH_REPO/check-runs" \
-            -f name="${NAME:-CI (/test)}" \
+            -f name="$NAME" \
             -f head_sha="$SHA" \
             -f status=in_progress \
             -f details_url="$DETAILS" \
