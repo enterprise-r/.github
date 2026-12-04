@@ -10,7 +10,7 @@ on:
         default: ''
   issues:
     types: [opened]
-  pull_request_target:
+  pull_request:
     types: [opened]
 
 permissions: {}
