@@ -23,6 +23,9 @@ to each CI job, first with `status: in_progress` and last, under
 `always()`, with `status: completed`. It does nothing on any other run.
 The `name` input, default `CI (/test)`, lets each job post its own check.
 
+Format checks a pull request's tracked Markdown with Prettier, with the
+settings of `r/.prettierrc`. A repository's `.prettierignore` holds.
+
 Worklines Status moves an open pull request on the org Project
 Worklines when it opens, takes commits or changes draft state:
 
