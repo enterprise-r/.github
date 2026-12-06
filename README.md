@@ -1,43 +1,40 @@
 # .github
 
-This repository is public. Anyone working here, human or bot, follows
-the stricter public-repository rule at `r/docs/system/git.md`. Internal
-details are referenced only as R-Sys paths, never as private URLs and
-never by copying their contents.
+This repository is public. Anyone working here, human or bot, follows the stricter
+public-repository rule at `r/docs/system/git.md`. Internal details are referenced only as R-Sys
+paths, never as private URLs and never by copying their contents.
 
 Shared workflows and defaults for the `enterprise-r` organization.
 
-Repositories call the reusable workflows in `.github/workflows/` with a
-thin caller. The fast-forward, assign and Worklines Status workflows
-also run here, on this repository's own events.
+Repositories call the reusable workflows in `.github/workflows/` with a thin caller. The
+fast-forward, assign and Worklines Status workflows also run here, on this repository's own
+events.
 
-A `/ff` comment on a pull request fast-forwards `main` and deletes the
-head branch. After a successful land, linked issues in the same
-repository are closed. The output `landed` lets a caller's later job
-act on the land, since its push starts no other workflow.
+A `/ff` comment on a pull request fast-forwards `main` and deletes the head branch. After a
+successful land, linked issues in the same repository are closed. The output `landed` lets a
+caller's later job act on the land, since its push starts no other workflow.
 
-A `/test` comment on a pull request starts that repository's CI. The
-run posts a `CI (/test)` check on the head commit, in progress as soon
-as it starts. Repositories add the action in `.github/actions/test-check`
-to each CI job, first with `status: in_progress` and last, under
-`always()`, with `status: completed`. It does nothing on any other run.
-The `name` input, default `CI (/test)`, lets each job post its own check.
+A `/test` comment on a pull request starts that repository's CI. The run posts a `CI (/test)`
+check on the head commit, in progress as soon as it starts. Repositories add the action in
+`.github/actions/test-check` to each CI job, first with `status: in_progress` and last, under
+`always()`, with `status: completed`. It does nothing on any other run. The `name` input,
+default `CI (/test)`, lets each job post its own check.
 
-Format checks a pull request's tracked Markdown with Prettier, with the
-settings of `r/.prettierrc`. A repository's `.prettierignore` holds.
+Format checks a pull request's tracked Markdown with Prettier, with the settings of
+`r/.prettierrc`. A repository's `.prettierignore` holds.
 
-Worklines Status moves an open pull request on the org Project
-Worklines when it opens, takes commits or changes draft state:
+Worklines Status moves an open pull request on the org Project Worklines when it opens, takes
+commits or changes draft state:
 
-| Pull request | Status | Moves to |
-|---|---|---|
-| draft | any but Approved, Done | In Progress |
-| not draft | Todo, In Progress, none | Ready for review |
-| not draft | Needs Work, last commit newer than the latest changes requested | Ready for review |
-| any | Approved, Done | stays |
+| Pull request | Status                                                          | Moves to         |
+| ------------ | --------------------------------------------------------------- | ---------------- |
+| draft        | any but Approved, Done                                          | In Progress      |
+| not draft    | Todo, In Progress, none                                         | Ready for review |
+| not draft    | Needs Work, last commit newer than the latest changes requested | Ready for review |
+| any          | Approved, Done                                                  | stays            |
 
-A missing option fails the run. So does a missing `WORKLINES_TOKEN`, which a
-caller passes as `token`. Review events do not start the job.
+A missing option fails the run. So does a missing `WORKLINES_TOKEN`, which a caller passes as
+`token`. Review events do not start the job.
 
-Secrets live in each repository that runs a workflow, this one included,
-never in a workflow file.
+Secrets live in each repository that runs a workflow, this one included, never in a workflow
+file.
