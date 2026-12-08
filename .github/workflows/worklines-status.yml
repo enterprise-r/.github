@@ -11,13 +11,14 @@ on:
 permissions: {}
 
 concurrency:
-  group: worklines-status-${{ github.repository }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: worklines-status-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}
+  # An issue run queues: one cancelled between adding and setting Backlog would strand the card.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   sync:
     # Dependabot runs get no Actions secrets, and its pull requests stay off the board.
-    if: github.actor != 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -94,6 +95,81 @@ jobs:
             exit 0
           fi
           IFS=$'\t' read -r project item field option line < move.tsv
+          gh api graphql \
+            -f project="$project" -f item="$item" -f field="$field" -f option="$option" \
+            -f query='
+              mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+                updateProjectV2ItemFieldValue(input: {
+                  projectId: $project, itemId: $item, fieldId: $field,
+                  value: { singleSelectOptionId: $option }
+                }) { projectV2Item { id } }
+              }' > /dev/null
+          echo "$line"
+
+  issue:
+    # A Workline issue joins the board in Backlog. Once it is there, people move it.
+    if: github.event_name == 'issues'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Add a Workline issue in Backlog
+        env:
+          GH_TOKEN: ${{ secrets.token || secrets.WORKLINES_TOKEN }}
+          ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+          OWNER: ${{ github.repository_owner }}
+          PROJECT_NUMBER: 3
+        run: |
+          set -euo pipefail
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::error::WORKLINES_TOKEN missing"
+            exit 1
+          fi
+          gh api graphql -f id="$ISSUE_NODE_ID" -f owner="$OWNER" -F number="$PROJECT_NUMBER" -f query='
+            query($id: ID!, $owner: String!, $number: Int!) {
+              node(id: $id) {
+                ... on Issue {
+                  number
+                  state
+                  issueType { name }
+                  repository { name }
+                  projectItems(first: 20) { nodes { project { number } } }
+                }
+              }
+              organization(login: $owner) {
+                projectV2(number: $number) {
+                  id
+                  field(name: "Status") {
+                    ... on ProjectV2SingleSelectField { id options { id name } }
+                  }
+                }
+              }
+            }' > issue.json
+
+          # Prints the ids to add the issue in Backlog, or nothing when it is not an open
+          # Workline issue off the board.
+          jq -r --argjson number "$PROJECT_NUMBER" '
+            .data.node as $issue
+            | .data.organization.projectV2 as $project
+            | select($issue.state == "OPEN" and $issue.issueType.name == "Workline")
+            | select(all($issue.projectItems.nodes[]; .project.number != $number))
+            | (first($project.field.options[] | select(.name == "Backlog") | .id)
+               // error("Missing Status option: Backlog")) as $option
+            | [$project.id, $project.field.id, $option,
+               "\($issue.repository.name)#\($issue.number) -> Backlog"]
+            | @tsv
+          ' issue.json > add.tsv
+
+          if [ ! -s add.tsv ]; then
+            echo "Not an open Workline issue off the board"
+            exit 0
+          fi
+          IFS=$'\t' read -r project field option line < add.tsv
+          item=$(gh api graphql -f project="$project" -f content="$ISSUE_NODE_ID" -f query='
+            mutation($project: ID!, $content: ID!) {
+              addProjectV2ItemById(input: { projectId: $project, contentId: $content }) {
+                item { id }
+              }
+            }' --jq .data.addProjectV2ItemById.item.id)
           gh api graphql \
             -f project="$project" -f item="$item" -f field="$field" -f option="$option" \
             -f query='

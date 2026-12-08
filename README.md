@@ -34,6 +34,9 @@ commits or changes draft state:
 | not draft    | Needs Work, last commit newer than the latest changes requested | Ready for review |
 | any          | Approved, Done                                                  | stays            |
 
+It also adds an open issue of type Workline to the board in Backlog, when the issue opens or
+gets its type and is not on the board yet. People move it from there.
+
 A missing option fails the run. So does a missing `WORKLINES_TOKEN`, which a caller passes as
 `token`. Review events do not start the job.
 
