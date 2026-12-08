@@ -13,10 +13,7 @@ permissions: {}
 
 jobs:
   fast-forward:
-    if: >-
-      github.event.issue.pull_request &&
-      github.event.comment.body == '/ff' &&
-      github.event.comment.user.login == 'neg3ntropy'
+    if: github.event.issue.pull_request && github.event.comment.body == '/ff'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -26,6 +23,20 @@ jobs:
     outputs:
       landed: ${{ steps.fast-forward.outcome == 'success' }}
     steps:
+      # Maintainers land, bots never (r/docs/system/access.md). The bots' account is an owner.
+      - name: Admit Maintain or Admin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOGIN: ${{ github.event.comment.user.login }}
+        run: |
+          if [ "$LOGIN" = enterprise-r-bots ]; then
+            echo "::error::bots never land"; exit 1
+          fi
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$LOGIN/permission" --jq .role_name)
+          case $role in
+            maintain | admin) ;;
+            *) echo "::error::$LOGIN has $role, landing needs maintain or admin"; exit 1 ;;
+          esac
       - id: fast-forward
         uses: sequoia-pgp/fast-forward@ea7628bedcb0b0b96e94383ada458d812fca4979 # v1.0.0
         with:

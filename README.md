@@ -10,7 +10,8 @@ Repositories call the reusable workflows in `.github/workflows/` with a thin cal
 fast-forward, assign and Worklines Status workflows also run here, on this repository's own
 events.
 
-A `/ff` comment on a pull request fast-forwards `main` and deletes the head branch. After a
+A `/ff` comment on a pull request, by an account with Maintain or Admin on the repository,
+fast-forwards `main` and deletes the head branch. `enterprise-r-bots` is refused. After a
 successful land, linked issues in the same repository are closed. The output `landed` lets a
 caller's later job act on the land, since its push starts no other workflow.
 
