@@ -12,3 +12,6 @@
 
 # Local data at the repository root
 /.local/
+
+# Member view of the org profile, a repository of its own
+/private/
