@@ -14,7 +14,7 @@ permissions: {}
 jobs:
   fast-forward:
     if: github.event.issue.pull_request && github.event.comment.body == '/ff'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: write
