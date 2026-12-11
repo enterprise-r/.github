@@ -1,0 +1,25 @@
+name: Built
+description: >
+  Say whether a job already succeeded on the commit of this run, as on the pull request of a
+  fast-forward to main.
+inputs:
+  check:
+    description: The job's name, as its check run shows it.
+    required: true
+outputs:
+  built:
+    description: true when the job's latest check on this commit succeeded.
+    value: ${{ steps.built.outputs.built }}
+runs:
+  using: composite
+  steps:
+    - id: built
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CHECK: ${{ inputs.check }}
+      run: |
+        set -euo pipefail
+        conclusion=$(gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+          -f check_name="$CHECK" -f filter=latest --jq '.check_runs[0].conclusion // ""')
+        echo "built=$([ "$conclusion" = success ] && echo true || echo false)" >> "$GITHUB_OUTPUT"

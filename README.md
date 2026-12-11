@@ -26,6 +26,11 @@ check on the head commit, in progress as soon as it starts. Repositories add the
 `always()`, with `status: completed`. It does nothing on any other run. The `name` input,
 default `CI (/test)`, lets each job post its own check.
 
+A CI that builds on a push to `main` skips the build when it already succeeded on that commit,
+as on the pull request of a fast-forward. A gate job runs the action in `.github/actions/built`
+with the build job's name, only for a push of a commit pushed before; a squash is a new commit
+and builds.
+
 Format checks a pull request's tracked Markdown with Prettier, with the settings of
 `r/.prettierrc`. A repository's `.prettierignore` holds.
 
