@@ -1,0 +1,52 @@
+name: Bookkeeping
+
+# Assign, Worklines Status and Format as steps of one job, which bills one minute where three
+# jobs would bill three. Each step runs whatever the others do.
+on:
+  workflow_call:
+    inputs:
+      assignee:
+        description: Login to assign. Empty means the default.
+        type: string
+        required: false
+        default: ''
+    secrets:
+      token:
+        required: false
+  issues:
+    types: [opened, typed]
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+
+permissions: {}
+
+# Runs queue, so a later event never cancels an Assign or a Backlog add in progress.
+concurrency:
+  group: bookkeeping-${{ github.repository }}-${{ github.event.pull_request.number || github.event.issue.number }}
+
+jobs:
+  bookkeeping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Assign
+        if: >-
+          ${{ !cancelled() && github.event.action == 'opened' &&
+          !github.event.issue.assignee && !github.event.pull_request.assignee }}
+        uses: enterprise-r/.github/.github/actions/assign@main
+        with:
+          assignee: ${{ inputs.assignee || vars.ASSIGNEE || 'neg3ntropy' }}
+      - name: Worklines Status
+        if: ${{ !cancelled() }}
+        timeout-minutes: 1
+        uses: enterprise-r/.github/.github/actions/worklines-status@main
+        with:
+          # A caller passes token. This repository's own runs read its secret.
+          token: ${{ secrets.token || secrets.WORKLINES_TOKEN }}
+      - name: Format
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'converted_to_draft' }}
+        uses: enterprise-r/.github/.github/actions/format@main

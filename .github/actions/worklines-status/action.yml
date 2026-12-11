@@ -1,0 +1,168 @@
+name: Worklines Status
+description: >
+  Move the event's open pull request on the org Project Worklines, or add the event's open
+  Workline issue to it in Backlog.
+inputs:
+  token:
+    description: WORKLINES_TOKEN.
+    required: false
+runs:
+  using: composite
+  steps:
+    # Dependabot runs get no Actions secrets, and its pull requests stay off the board.
+    - name: Update Worklines Status
+      if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+        PROJECT_NUMBER: 3
+      run: |
+        set -euo pipefail
+        if [ -z "${GH_TOKEN:-}" ]; then
+          echo "::error::WORKLINES_TOKEN missing"
+          exit 1
+        fi
+        gh api graphql -f id="$PR_NODE_ID" -f query='
+          query($id: ID!) {
+            node(id: $id) {
+              ... on PullRequest {
+                number
+                isDraft
+                state
+                repository { name }
+                commits(last: 1) { nodes { commit { committedDate } } }
+                latestReviews(first: 100) { nodes { state submittedAt } }
+                projectItems(first: 20) {
+                  nodes {
+                    id
+                    project {
+                      id
+                      number
+                      field(name: "Status") {
+                        ... on ProjectV2SingleSelectField { id options { id name } }
+                      }
+                    }
+                    status: fieldValueByName(name: "Status") {
+                      ... on ProjectV2ItemFieldSingleSelectValue { name }
+                    }
+                  }
+                }
+              }
+            }
+          }' > pr.json
+
+        # Prints one tab-separated move, or nothing when Status stays.
+        jq -r --argjson number "$PROJECT_NUMBER" '
+          # Approved and Done are set by people and never move. A draft is In Progress.
+          # Ready for review follows a draft, no Status, or a fix pushed after the
+          # latest changes requested. Dates are ISO 8601 in UTC, so they compare as text.
+          def next($pr; $from):
+            ([$pr.latestReviews.nodes[] | select(.state == "CHANGES_REQUESTED") | .submittedAt] | max) as $changes
+            | $pr.commits.nodes[0].commit.committedDate as $commit
+            | if $from == "Approved" or $from == "Done" then null
+              elif $pr.isDraft then "In Progress"
+              elif $from == "" or $from == "Todo" or $from == "In Progress" then "Ready for review"
+              elif $from == "Needs Work" and $changes != null and $commit > $changes then "Ready for review"
+              else null end;
+
+          .data.node as $pr
+          | select($pr.state == "OPEN")
+          | $pr.projectItems.nodes[] | select(.project.number == $number)
+          | (.status.name // "") as $from
+          | next($pr; $from) as $to
+          | select($to != null and $to != $from)
+          | (first(.project.field.options[] | select(.name == $to) | .id)
+             // error("Missing Status option: \($to)")) as $option
+          | [.project.id, .id, .project.field.id, $option,
+             "\($pr.repository.name)#\($pr.number) \($from | if . == "" then "No Status" else . end) -> \($to)"]
+          | @tsv
+        ' pr.json > move.tsv
+
+        if [ ! -s move.tsv ]; then
+          echo "No Status change"
+          exit 0
+        fi
+        IFS=$'\t' read -r project item field option line < move.tsv
+        gh api graphql \
+          -f project="$project" -f item="$item" -f field="$field" -f option="$option" \
+          -f query='
+            mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+              updateProjectV2ItemFieldValue(input: {
+                projectId: $project, itemId: $item, fieldId: $field,
+                value: { singleSelectOptionId: $option }
+              }) { projectV2Item { id } }
+            }' > /dev/null
+        echo "$line"
+
+    # A Workline issue joins the board in Backlog. Once it is there, people move it.
+    - name: Add a Workline issue in Backlog
+      if: github.event_name == 'issues'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        ISSUE_NODE_ID: ${{ github.event.issue.node_id }}
+        OWNER: ${{ github.repository_owner }}
+        PROJECT_NUMBER: 3
+      run: |
+        set -euo pipefail
+        if [ -z "${GH_TOKEN:-}" ]; then
+          echo "::error::WORKLINES_TOKEN missing"
+          exit 1
+        fi
+        gh api graphql -f id="$ISSUE_NODE_ID" -f owner="$OWNER" -F number="$PROJECT_NUMBER" -f query='
+          query($id: ID!, $owner: String!, $number: Int!) {
+            node(id: $id) {
+              ... on Issue {
+                number
+                state
+                issueType { name }
+                repository { name }
+                projectItems(first: 20) { nodes { project { number } } }
+              }
+            }
+            organization(login: $owner) {
+              projectV2(number: $number) {
+                id
+                field(name: "Status") {
+                  ... on ProjectV2SingleSelectField { id options { id name } }
+                }
+              }
+            }
+          }' > issue.json
+
+        # Prints the ids to add the issue in Backlog, or nothing when it is not an open
+        # Workline issue off the board.
+        jq -r --argjson number "$PROJECT_NUMBER" '
+          .data.node as $issue
+          | .data.organization.projectV2 as $project
+          | select($issue.state == "OPEN" and $issue.issueType.name == "Workline")
+          | select(all($issue.projectItems.nodes[]; .project.number != $number))
+          | (first($project.field.options[] | select(.name == "Backlog") | .id)
+             // error("Missing Status option: Backlog")) as $option
+          | [$project.id, $project.field.id, $option,
+             "\($issue.repository.name)#\($issue.number) -> Backlog"]
+          | @tsv
+        ' issue.json > add.tsv
+
+        if [ ! -s add.tsv ]; then
+          echo "Not an open Workline issue off the board"
+          exit 0
+        fi
+        IFS=$'\t' read -r project field option line < add.tsv
+        item=$(gh api graphql -f project="$project" -f content="$ISSUE_NODE_ID" -f query='
+          mutation($project: ID!, $content: ID!) {
+            addProjectV2ItemById(input: { projectId: $project, contentId: $content }) {
+              item { id }
+            }
+          }' --jq .data.addProjectV2ItemById.item.id)
+        gh api graphql \
+          -f project="$project" -f item="$item" -f field="$field" -f option="$option" \
+          -f query='
+            mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {
+              updateProjectV2ItemFieldValue(input: {
+                projectId: $project, itemId: $item, fieldId: $field,
+                value: { singleSelectOptionId: $option }
+              }) { projectV2Item { id } }
+            }' > /dev/null
+        echo "$line"

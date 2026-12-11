@@ -7,8 +7,13 @@ paths, never as private URLs and never by copying their contents.
 Shared workflows and defaults for the `enterprise-r` organization.
 
 Repositories call the reusable workflows in `.github/workflows/` with a thin caller. The
-fast-forward, assign and Worklines Status workflows also run here, on this repository's own
-events.
+fast-forward and Bookkeeping workflows also run here, on this repository's own events.
+
+Bookkeeping runs Assign, Worklines Status and Format, composite actions in `.github/actions/`,
+as steps of one job, so an event bills one minute. Each step keeps its own events and runs
+whatever the others do. Worklines Status has one minute.
+
+Assign assigns an issue or pull request opened with no assignee.
 
 A `/ff` comment on a pull request, by an account with Maintain or Admin on the repository,
 fast-forwards `main` and deletes the head branch. `enterprise-r-bots` is refused. After a
