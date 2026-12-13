@@ -1,17 +1,28 @@
 name: Format
-# The settings of r/.prettierrc, which a repository checked out alone cannot see.
-description: Check the tracked Markdown with Prettier.
+description: Check tracked Markdown, shell and Python files with Prettier, shfmt and Ruff.
 runs:
   using: composite
   steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
-    - name: Check Markdown
+    - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
+      with:
+        working_directory: ${{ github.action_path }}/../../../formatters
+    - name: Check formatting
       shell: bash
-      # The version of the npm:prettier pin in r/mise.toml.
       run: |
         set -euo pipefail
-        git ls-files -z '*.md' | xargs -0 -r npx --yes prettier@3.10.2 --check \
-          --ignore-path .prettierignore --print-width 95 --prose-wrap always \
-          --embedded-language-formatting off
+        fmt="$GITHUB_ACTION_PATH/../../../formatters"
+        export MISE_TRUSTED_CONFIG_PATHS="$fmt"
+        eval "$(mise env -C "$fmt" -s bash)"
+        export XDG_CONFIG_HOME="${RUNNER_TEMP:-/tmp}/xdg"
+        mkdir -p "$XDG_CONFIG_HOME/shfmt"
+        cp "$fmt/.editorconfig" "$XDG_CONFIG_HOME/shfmt/editorconfig"
+        status=0
+        git ls-files -z '*.md' | xargs -0 -r prettier --check \
+          --config "$fmt/.prettierrc" --ignore-path .prettierignore || status=1
+        shfmt -d . || status=1
+        git ls-files -z '*.py' | xargs -0 -r ruff format --check \
+          --config "$fmt/ruff.toml" || status=1
+        exit "$status"

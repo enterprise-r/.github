@@ -1,0 +1,58 @@
+name: Tools bump
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        id: app
+        with:
+          client-id: ${{ vars.TOOLS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TOOLS_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
+      - uses: jdx/mise-action@c37c93293d6b742fc901e1406b8f764f6fb19dac # v2
+        with:
+          working_directory: formatters
+      - run: |
+          set -euo pipefail
+          bot="${{ steps.app.outputs.app-slug }}[bot]"
+          id=$(gh api "users/$bot" --jq .id)
+          git config user.name "$bot"
+          git config user.email "$id+$bot@users.noreply.github.com"
+
+          (
+            cd formatters
+            mise outdated --bump --no-global
+            mise upgrade --bump --no-global
+            mise exec -- prettier --version
+            mise exec -- shfmt --version
+            mise exec -- ruff --version
+          )
+
+          if git diff --quiet -- formatters/mise.toml; then
+            echo "Formatters are up to date."
+            exit 0
+          fi
+          git diff -- formatters/mise.toml
+
+          branch="tools-bump-$(date +%Y-%m)"
+          git switch -c "$branch"
+          git commit -m "Bump formatter pins" -- formatters/mise.toml
+          git push -u origin "$branch"
+          gh pr create --base main --title "Bump formatter pins" \
+            --body "Monthly bump of the formatters/mise.toml pins"
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
