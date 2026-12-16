@@ -1,7 +1,7 @@
 name: Worklines Status
 description: >
-  Move the event's open pull request on the org Project Worklines, or add the event's open
-  Workline issue to it in Backlog.
+  Add and move the event's open pull request on the org Project Worklines, or add the event's
+  open Workline issue to it in Backlog.
 inputs:
   token:
     description: WORKLINES_TOKEN.
@@ -16,6 +16,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         PR_NODE_ID: ${{ github.event.pull_request.node_id }}
+        OWNER: ${{ github.repository_owner }}
         PROJECT_NUMBER: 3
       run: |
         set -euo pipefail
@@ -23,8 +24,8 @@ runs:
           echo "::error::WORKLINES_TOKEN missing"
           exit 1
         fi
-        gh api graphql -f id="$PR_NODE_ID" -f query='
-          query($id: ID!) {
+        gh api graphql -f id="$PR_NODE_ID" -f owner="$OWNER" -F number="$PROJECT_NUMBER" -f query='
+          query($id: ID!, $owner: String!, $number: Int!) {
             node(id: $id) {
               ... on PullRequest {
                 number
@@ -36,13 +37,7 @@ runs:
                 projectItems(first: 20) {
                   nodes {
                     id
-                    project {
-                      id
-                      number
-                      field(name: "Status") {
-                        ... on ProjectV2SingleSelectField { id options { id name } }
-                      }
-                    }
+                    project { number }
                     status: fieldValueByName(name: "Status") {
                       ... on ProjectV2ItemFieldSingleSelectValue { name }
                     }
@@ -50,9 +45,18 @@ runs:
                 }
               }
             }
+            organization(login: $owner) {
+              projectV2(number: $number) {
+                id
+                field(name: "Status") {
+                  ... on ProjectV2SingleSelectField { id options { id name } }
+                }
+              }
+            }
           }' > pr.json
 
-        # Prints one tab-separated move, or nothing when Status stays.
+        # Prints one tab-separated move (item is "-" when the PR is not on the board yet),
+        # or nothing when Status stays.
         jq -r --argjson number "$PROJECT_NUMBER" '
           # Approved and Done are set by people and never move. A draft is In Progress.
           # Ready for review follows a draft, no Status, or a fix pushed after the
@@ -67,15 +71,18 @@ runs:
               else null end;
 
           .data.node as $pr
+          | .data.organization.projectV2 as $project
           | select($pr.state == "OPEN")
-          | $pr.projectItems.nodes[] | select(.project.number == $number)
-          | (.status.name // "") as $from
+          | ([$pr.projectItems.nodes[] | select(.project.number == $number)][0]) as $item
+          | ($item.status.name // "") as $from
           | next($pr; $from) as $to
           | select($to != null and $to != $from)
-          | (first(.project.field.options[] | select(.name == $to) | .id)
+          | (first($project.field.options[] | select(.name == $to) | .id)
              // error("Missing Status option: \($to)")) as $option
-          | [.project.id, .id, .project.field.id, $option,
-             "\($pr.repository.name)#\($pr.number) \($from | if . == "" then "No Status" else . end) -> \($to)"]
+          | [$project.id, ($item.id // "-"), $project.field.id, $option,
+             if $item == null then "\($pr.repository.name)#\($pr.number) -> \($to)"
+             else "\($pr.repository.name)#\($pr.number) \($from | if . == "" then "No Status" else . end) -> \($to)"
+             end]
           | @tsv
         ' pr.json > move.tsv
 
@@ -84,6 +91,14 @@ runs:
           exit 0
         fi
         IFS=$'\t' read -r project item field option line < move.tsv
+        if [ "$item" = "-" ]; then
+          item=$(gh api graphql -f project="$project" -f content="$PR_NODE_ID" -f query='
+            mutation($project: ID!, $content: ID!) {
+              addProjectV2ItemById(input: { projectId: $project, contentId: $content }) {
+                item { id }
+              }
+            }' --jq .data.addProjectV2ItemById.item.id)
+        fi
         gh api graphql \
           -f project="$project" -f item="$item" -f field="$field" -f option="$option" \
           -f query='

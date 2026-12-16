@@ -36,8 +36,8 @@ and Ruff, using the configs and versions in `formatters/` (`r/docs/system/format
 repository's `.prettierignore` holds. A monthly Tools bump workflow keeps
 `formatters/mise.toml` current.
 
-Worklines Status moves an open pull request on the org Project Worklines when it opens, takes
-commits or changes draft state:
+Worklines Status adds an open pull request to the org Project Worklines if it is not on the
+board yet, and moves it when it opens, takes commits or changes draft state:
 
 | Pull request | Status                                                          | Moves to         |
 | ------------ | --------------------------------------------------------------- | ---------------- |
