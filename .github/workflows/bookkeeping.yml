@@ -36,7 +36,8 @@ jobs:
       - name: Assign
         if: >-
           ${{ !cancelled() && github.event.action == 'opened' &&
-          !github.event.issue.assignee && !github.event.pull_request.assignee }}
+          !github.event.issue.assignee && !github.event.pull_request.assignee &&
+          github.event.issue.status.category != 'backlog' }}
         uses: enterprise-r/.github/.github/actions/assign@main
         with:
           assignee: ${{ inputs.assignee || vars.ASSIGNEE || 'neg3ntropy' }}
