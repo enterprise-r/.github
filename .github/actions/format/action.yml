@@ -23,6 +23,6 @@ runs:
         git ls-files -z '*.md' | xargs -0 -r prettier --check \
           --config "$fmt/.prettierrc" --ignore-path .prettierignore || status=1
         shfmt -d . || status=1
-        git ls-files -z '*.py' | xargs -0 -r ruff format --check \
-          --config "$fmt/ruff.toml" || status=1
+        git ls-files -z | xargs -0 -r "$fmt/pyfind" | tr '\n' '\0' |
+          xargs -0 -r ruff format --check --config "$fmt/ruff.toml" || status=1
         exit "$status"

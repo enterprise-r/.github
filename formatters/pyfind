@@ -1,0 +1,19 @@
+#!/bin/sh
+# Prints each given file that is Python, one per line, as shfmt --find does for shell: a *.py
+# name, or one with no extension whose first line runs python. Only regular files: no
+# symlinks, directories or gitlinks.
+for f; do
+  [ -f "$f" ] && [ ! -L "$f" ] || continue
+  case "${f##*/}" in
+    *.py) ;;
+    *.*) continue ;;
+    *)
+      IFS= read -r first <"$f" || :
+      case "$first" in
+        '#!'*python*) ;;
+        *) continue ;;
+      esac
+      ;;
+  esac
+  printf '%s\n' "$f"
+done
