@@ -1,9 +1,5 @@
 # .github
 
-This repository is public. Anyone working here, human or bot, follows the stricter
-public-repository rule at `r/docs/system/git.md`. Internal details are referenced only as R-Sys
-paths, never as private URLs and never by copying their contents.
-
 Shared workflows and defaults for the `enterprise-r` organization.
 
 Repositories call the reusable workflows in `.github/workflows/` with a thin caller. The
@@ -55,3 +51,9 @@ A missing option fails the run. So does a missing `WORKLINES_TOKEN`, which a cal
 
 Secrets live in each repository that runs a workflow, this one included, never in a workflow
 file.
+
+## Notice for enterprise-R members and bots
+
+This repository is public. Anyone working here follows the stricter public-repository rule at
+`r/docs/system/git.md`. Internal details are referenced only as R-Sys paths, never as private
+URLs and never by copying their contents.
