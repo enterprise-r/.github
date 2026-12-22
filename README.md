@@ -12,9 +12,10 @@ whatever the others do. Worklines Status has one minute.
 Assign assigns an issue or pull request opened with no assignee, but no issue in Draft or
 Backlog.
 
-A `/ff` comment on a pull request, by an account with Maintain or Admin on the repository,
-fast-forwards `main` and deletes the head branch. `enterprise-r-bots` is refused. After a
-successful land, linked issues in the same repository are closed. The output `landed` lets a
+An approving review whose body is exactly `/ff` on a pull request, by an account with Maintain
+or Admin on the repository, fast-forwards `main` and deletes the head branch. A comment, or a
+review that comments or requests changes, lands nothing. `enterprise-r-bots` is refused. After
+a successful land, linked issues in the same repository are closed. The output `landed` lets a
 caller's later job act on the land, since its push starts no other workflow.
 
 A `/test` comment on a pull request starts that repository's CI. The run posts a `CI (/test)`
