@@ -37,6 +37,7 @@ jobs:
             cd formatters
             mise outdated --bump --no-global
             mise upgrade --bump --no-global
+            mise exec -- biome --version
             mise exec -- prettier --version
             mise exec -- shfmt --version
             mise exec -- ruff --version

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Prints each given file that Biome formats, one per line, as pyfind does for Python: a
+# JavaScript, TypeScript, JSON or CSS name that the repository's .prettierignore leaves in.
+# Paths are from the top of the repository, the current directory. Only regular files: no
+# symlinks, directories or gitlinks.
+nl='
+'
+skip=
+if [ -f .prettierignore ]; then
+  skip=$(git ls-files -c -o -i --exclude-from=.prettierignore)
+fi
+for f; do
+  [ -f "$f" ] && [ ! -L "$f" ] || continue
+  case "$f" in
+    *.js | *.jsx | *.mjs | *.cjs | *.ts | *.tsx | *.mts | *.cts | *.json | *.jsonc | *.css) ;;
+    *) continue ;;
+  esac
+  case "$nl$skip$nl" in
+    *"$nl$f$nl"*) continue ;;
+  esac
+  printf '%s\n' "$f"
+done
