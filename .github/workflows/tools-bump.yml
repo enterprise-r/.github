@@ -42,18 +42,27 @@ jobs:
             mise exec -- shfmt --version
             mise exec -- ruff --version
           )
+          (
+            cd linters
+            mise outdated --bump --no-global
+            mise upgrade --bump --no-global
+            mise exec -- actionlint --version
+            mise exec -- shellcheck --version
+            mise exec -- zizmor --version
+          )
 
-          if git diff --quiet -- formatters/mise.toml; then
-            echo "Formatters are up to date."
+          pins=(formatters/mise.toml linters/mise.toml)
+          if git diff --quiet -- "${pins[@]}"; then
+            echo "Formatters and linters are up to date."
             exit 0
           fi
-          git diff -- formatters/mise.toml
+          git diff -- "${pins[@]}"
 
           branch="tools-bump-$(date +%Y-%m)"
           git switch -c "$branch"
-          git commit -m "Bump formatter pins" -- formatters/mise.toml
+          git commit -m "Bump formatter and linter pins" -- "${pins[@]}"
           git push -u origin "$branch"
-          gh pr create --base main --title "Bump formatter pins" \
-            --body "Monthly bump of the formatters/mise.toml pins"
+          gh pr create --base main --title "Bump formatter and linter pins" \
+            --body "Monthly bump of the formatters/mise.toml and linters/mise.toml pins"
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
