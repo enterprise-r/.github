@@ -1,7 +1,7 @@
 name: Bookkeeping
 
-# Assign, Worklines Status and Format as steps of one job, which bills one minute where three
-# jobs would bill three. Each step runs whatever the others do.
+# Assign, Worklines Status, Format and Lint as steps of one job, which bills one minute where
+# four jobs would bill four. Each step runs whatever the others do.
 on:
   workflow_call:
     inputs:
@@ -53,3 +53,6 @@ jobs:
       - name: Format
         if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'converted_to_draft' }}
         uses: enterprise-r/.github/.github/actions/format@main
+      - name: Lint
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'converted_to_draft' }}
+        uses: enterprise-r/.github/.github/actions/lint@main

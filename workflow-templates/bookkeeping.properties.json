@@ -1,5 +1,5 @@
 {
   "name": "Bookkeeping",
-  "description": "Call the organization Bookkeeping workflow: Assign, Worklines Status and Format.",
+  "description": "Call the organization Bookkeeping workflow: Assign, Worklines Status, Format and Lint.",
   "iconName": "octicon-project"
 }

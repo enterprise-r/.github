@@ -5,9 +5,9 @@ Shared workflows and defaults for the `enterprise-r` organization.
 Repositories call the reusable workflows in `.github/workflows/` with a thin caller. The
 fast-forward and Bookkeeping workflows also run here, on this repository's own events.
 
-Bookkeeping runs Assign, Worklines Status and Format, composite actions in `.github/actions/`,
-as steps of one job, so an event bills one minute. Each step keeps its own events and runs
-whatever the others do. Worklines Status has one minute.
+Bookkeeping runs Assign, Worklines Status, Format and Lint, composite actions in
+`.github/actions/`, as steps of one job, so an event bills one minute. Each step keeps its own
+events and runs whatever the others do. Worklines Status has one minute.
 
 Assign assigns an issue or pull request opened with no assignee, but no issue in Draft or
 Backlog.
@@ -38,6 +38,10 @@ TypeScript, JSON and CSS files with Prettier, `shfmt`, Ruff and Biome, using the
 versions in `formatters/` (`r/docs/system/formatters.md`). A repository's `.prettierignore`
 holds for Prettier and Biome. A monthly Tools bump workflow keeps `formatters/mise.toml` and
 `linters/mise.toml` current.
+
+Lint checks a pull request's workflows with actionlint, its workflows and actions with zizmor
+offline, and its tracked shell scripts with shellcheck, running `linters/lint` with the configs
+and versions there (`r/docs/system/formatters.md`).
 
 Worklines Status adds an open pull request to the org Project Worklines if it is not on the
 board yet, and moves it when it opens, takes commits or changes draft state:
