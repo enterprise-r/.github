@@ -12,6 +12,10 @@ whatever the others do. Worklines Status has one minute.
 Assign assigns an issue or pull request opened with no assignee, but no issue in Draft or
 Backlog.
 
+Assign and Worklines Status leave out a pull request from a fork, and Worklines Status one from
+Dependabot: their runs get a read-only token and no secrets. A fork's lands through a workline,
+whose pull request they handle.
+
 An approving review whose body is exactly `/ff` on a pull request, by an account with Maintain
 or Admin on the repository, fast-forwards `main` and deletes the head branch. A comment, or a
 review that comments or requests changes, lands nothing. `enterprise-r-bots` is refused. After
