@@ -1,0 +1,32 @@
+#!/bin/sh
+# Lints the repository at the current directory, its top, with the configs beside this script:
+# actionlint, with shellcheck, on .github/workflows; zizmor offline on .github; shellcheck at
+# warning level on the tracked shell scripts that shfmt --find finds. Needs the tools of
+# mise.toml here and shfmt on PATH. Prints findings and exits 1 if any.
+set -u
+dir=$(cd "$(dirname "$0")" && pwd)
+# A missing shfmt or shellcheck would pass silently.
+for tool in actionlint zizmor shellcheck shfmt; do
+  if ! command -v "$tool" >/dev/null; then
+    echo "lint: $tool not on PATH" >&2
+    exit 1
+  fi
+done
+status=0
+if [ -d .github/workflows ]; then
+  actionlint -no-color -config-file "$dir/actionlint.yaml" || status=1
+fi
+if [ -d .github ]; then
+  # zizmor prints a summary even when clean.
+  if ! out=$(zizmor --offline --quiet --config "$dir/zizmor.yml" .github); then
+    printf '%s\n' "$out"
+    status=1
+  fi
+fi
+# Tracked files that are neither symlinks nor gitlinks, nor deleted from the worktree.
+git ls-files -z -s | awk -v RS='\0' -v ORS='\0' '
+  BEGIN { while (("git ls-files -z --deleted" | getline p) > 0) gone[p] = 1 }
+  $1 != "120000" && $1 != "160000" { sub(/^[^\t]+\t/, ""); if (!($0 in gone)) print }
+' | xargs -0 -r shfmt --find | tr '\n' '\0' |
+  xargs -0 -r shellcheck -S warning -f gcc || status=1
+exit "$status"

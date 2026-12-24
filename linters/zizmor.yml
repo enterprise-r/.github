@@ -1,0 +1,13 @@
+rules:
+  # The /test callers run on issue_comment, gated to the author and assignees by design.
+  dangerous-triggers:
+    ignore:
+      - test.yml
+  unpinned-uses:
+    config:
+      policies:
+        "actions/*": ref-pin
+        "astral-sh/*": ref-pin
+        "jdx/*": ref-pin
+        "enterprise-r/*": any
+        "*": hash-pin
