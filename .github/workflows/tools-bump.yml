@@ -22,13 +22,14 @@ jobs:
           permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ steps.app.outputs.token }}
+          # The run pushes the bump with these credentials.
+          token: ${{ steps.app.outputs.token }} # zizmor: ignore[artipacked]
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           working_directory: formatters
       - run: |
           set -euo pipefail
-          bot="${{ steps.app.outputs.app-slug }}[bot]"
+          bot="${APP_SLUG}[bot]"
           id=$(gh api "users/$bot" --jq .id)
           git config user.name "$bot"
           git config user.email "$id+$bot@users.noreply.github.com"
@@ -65,4 +66,5 @@ jobs:
           gh pr create --base main --title "Bump formatter and linter pins" \
             --body "Monthly bump of the formatters/mise.toml and linters/mise.toml pins"
         env:
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
