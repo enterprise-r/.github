@@ -9,7 +9,7 @@ on:
         description: Login to assign. Empty means the default.
         type: string
         required: false
-        default: ''
+        default: ""
     secrets:
       token:
         required: false
