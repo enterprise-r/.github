@@ -1,7 +1,7 @@
 name: Format
 description: >-
-  Check tracked Markdown and HTML, shell, Python, and JavaScript, TypeScript, JSON and CSS
-  files with Prettier, shfmt, Ruff and Biome.
+  Check tracked Markdown, HTML and YAML, shell, Python, and JavaScript, TypeScript, JSON and
+  CSS files with Prettier, shfmt, Ruff and Biome.
 runs:
   using: composite
   steps:
@@ -22,7 +22,7 @@ runs:
         mkdir -p "$XDG_CONFIG_HOME/shfmt"
         cp "$fmt/.editorconfig" "$XDG_CONFIG_HOME/shfmt/editorconfig"
         status=0
-        git ls-files -z '*.md' '*.html' | xargs -0 -r prettier --check \
+        git ls-files -z '*.md' '*.html' '*.yml' '*.yaml' | xargs -0 -r prettier --check \
           --config "$fmt/.prettierrc" --ignore-path .prettierignore || status=1
         shfmt -d . || status=1
         git ls-files -z | xargs -0 -r "$fmt/pyfind" | tr '\n' '\0' |

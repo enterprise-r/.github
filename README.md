@@ -33,7 +33,7 @@ as on the pull request of a fast-forward. A gate job runs the action in `.github
 with the build job's name, only for a push of a commit pushed before; a squash is a new commit
 and builds.
 
-Format checks a pull request's tracked Markdown and HTML, shell, Python, and JavaScript,
+Format checks a pull request's tracked Markdown, HTML and YAML, shell, Python, and JavaScript,
 TypeScript, JSON and CSS files with Prettier, `shfmt`, Ruff and Biome, using the configs and
 versions in `formatters/` (`r/docs/system/formatters.md`). A repository's `.prettierignore`
 holds for Prettier and Biome. A monthly Tools bump workflow keeps `formatters/mise.toml` and
