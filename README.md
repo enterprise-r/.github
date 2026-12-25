@@ -6,8 +6,9 @@ Repositories call the reusable workflows in `.github/workflows/` with a thin cal
 fast-forward and Bookkeeping workflows also run here, on this repository's own events.
 
 Bookkeeping runs Assign, Worklines Status, Format and Lint, composite actions in
-`.github/actions/`, as steps of one job, so an event bills one minute. Each step keeps its own
-events and runs whatever the others do. Worklines Status has one minute.
+`.github/actions/`, as steps of one job, so an event bills one minute. Each keeps its own
+events and runs whatever the others do; Format and Lint share one checkout and the
+`.github/actions/tools` setup action. Worklines Status has one minute.
 
 Assign assigns an issue or pull request opened with no assignee, but no issue in Draft or
 Backlog.
@@ -33,15 +34,17 @@ as on the pull request of a fast-forward. A gate job runs the action in `.github
 with the build job's name, only for a push of a commit pushed before; a squash is a new commit
 and builds.
 
+Tools (`.github/actions/tools`) installs the formatters and linters pinned in
+`formatters/mise.toml` and `linters/mise.toml`, with one cache. A monthly Tools bump workflow
+keeps both pin files current. `r/docs/system/formatters.md` documents Tools, Format and Lint.
+
 Format checks a pull request's tracked Markdown, HTML and YAML, shell, Python, and JavaScript,
-TypeScript, JSON and CSS files with Prettier, `shfmt`, Ruff and Biome, using the configs and
-versions in `formatters/` (`r/docs/system/formatters.md`). A repository's `.prettierignore`
-holds for Prettier and Biome. A monthly Tools bump workflow keeps `formatters/mise.toml` and
-`linters/mise.toml` current.
+TypeScript, JSON and CSS files with Prettier, `shfmt`, Ruff and Biome, using the configs in
+`formatters/`. A repository's `.prettierignore` holds for Prettier and Biome.
 
 Lint checks a pull request's workflows with actionlint, its workflows and actions with zizmor
 offline, and its tracked shell scripts with shellcheck, running `linters/lint` with the configs
-and versions there (`r/docs/system/formatters.md`).
+there.
 
 Worklines Status adds an open pull request to the org Project Worklines if it is not on the
 board yet, and moves it when it opens, takes commits or changes draft state:

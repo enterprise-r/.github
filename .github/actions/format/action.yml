@@ -1,16 +1,11 @@
 name: Format
 description: >-
   Check tracked Markdown, HTML and YAML, shell, Python, and JavaScript, TypeScript, JSON and
-  CSS files with Prettier, shfmt, Ruff and Biome.
+  CSS files with Prettier, shfmt, Ruff and Biome. Expects the repository checked out and the
+  tools installed by the tools action.
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      with:
-        persist-credentials: false
-    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
-      with:
-        working_directory: ${{ github.action_path }}/../../../formatters
     - name: Check formatting
       shell: bash
       run: |

@@ -1,7 +1,8 @@
 name: Bookkeeping
 
 # Assign, Worklines Status, Format and Lint as steps of one job, which bills one minute where
-# four jobs would bill four. Each step runs whatever the others do.
+# four jobs would bill four. Pull-request checks share one checkout and tool setup; each check
+# runs whatever the others do.
 on:
   workflow_call:
     inputs:
@@ -50,9 +51,21 @@ jobs:
         with:
           # A caller passes token. This repository's own runs read its secret.
           token: ${{ secrets.token || secrets.WORKLINES_TOKEN }}
+      - name: Checkout
+        id: checkout
+        if: >-
+          ${{ !cancelled() && github.event_name == 'pull_request' &&
+          github.event.action != 'converted_to_draft' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        id: tools
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        uses: enterprise-r/.github/.github/actions/tools@main
       - name: Format
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'converted_to_draft' }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         uses: enterprise-r/.github/.github/actions/format@main
       - name: Lint
-        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.action != 'converted_to_draft' }}
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
         uses: enterprise-r/.github/.github/actions/lint@main
