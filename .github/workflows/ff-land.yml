@@ -18,6 +18,8 @@ jobs:
       pull-requests: write
     # ./ calls Land at this run's commit of main, as GitHub documents.
     uses: ./.github/workflows/land.yml # zizmor: ignore[self-repository]
+    # The land environment's secrets reach Land only through the caller's.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
     with:
       sha: ${{ github.event.workflow_run.head_sha }}
       environment: land
