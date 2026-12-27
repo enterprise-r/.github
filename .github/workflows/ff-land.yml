@@ -13,7 +13,6 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success'
     permissions:
       checks: read
-      contents: write
       issues: write
       pull-requests: write
     # ./ calls Land at this run's commit of main, as GitHub documents.

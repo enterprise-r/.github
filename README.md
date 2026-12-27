@@ -21,19 +21,18 @@ whose pull request they handle.
 An approving review whose body is exactly `/ff` on a pull request, by an account with Maintain
 or Admin on the repository, fast-forwards `main`, closes the linked issues in the same
 repository and deletes the head branch. A comment, or a review that comments or requests
-changes, lands nothing. `enterprise-r-bots` is refused.
+changes, lands nothing. `enterprise-r-bots` is refused. One of two workflows pushes:
 
-The repository's `/ff` job, from the `Fast-forward` template, is only a signal with no
-permissions. Its Land caller, on `workflow_run` of it, runs from `main` and calls Land with the
-run's head commit. Land needs an open pull request into `main` with that head, a maintainer's
-`/ff` approval of that commit and its checks passed, then fast-forwards `main`; a refusal is
-commented on the pull request. The output `landed` lets a caller's later job act on the land.
-
-Where the app `enterprise-r-land` is `main`'s only pusher, as on wl and here, the caller passes
-`environment: land`: the environment, which only `main` may deploy from, holds the app's key,
-and the app pushes. Land runs from this repository's `main`, so whatever lands here runs with
-that key. Elsewhere `GITHUB_TOKEN` pushes. A repository still on the shared Fast-forward
-workflow lands as Land does, from the pull request's branch.
+- **Land**, where the app `enterprise-r-land` is `main`'s only pusher, as on wl and here. The
+  repository's `/ff` job is only a signal, with no permissions. Its Land caller, on
+  `workflow_run` of it, runs from `main` and calls Land with the run's head commit and
+  `environment: land`, which only `main` may deploy from and which holds the app's key. Land
+  needs an open pull request into `main` with that head, a maintainer's `/ff` approval of that
+  commit and its checks passed, then the app pushes; a refusal is commented on the pull
+  request. Land runs from this repository's `main`, so whatever lands here runs with that key.
+- **Fast-forward** elsewhere, from the `Fast-forward` template: it runs from the pull request's
+  branch and pushes with `GITHUB_TOKEN`. Its output `landed` lets a caller's later job act on
+  the land, since its push starts no other workflow.
 
 A `/test` comment on a pull request starts that repository's CI. The run posts a `CI (/test)`
 check on the head commit, in progress as soon as it starts. Repositories add the action in
