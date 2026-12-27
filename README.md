@@ -2,8 +2,9 @@
 
 Shared workflows and defaults for the `enterprise-r` organization.
 
-Repositories call the reusable workflows in `.github/workflows/` with a thin caller. The
-fast-forward and Bookkeeping workflows also run here, on this repository's own events.
+Repositories call the reusable workflows in `.github/workflows/` with a thin caller.
+Bookkeeping also runs here, on this repository's own events, and Land through this repository's
+own callers, `ff.yml` and `ff-land.yml`.
 
 Bookkeeping runs Assign, Worklines Status, Format and Lint, composite actions in
 `.github/actions/`, as steps of one job, so an event bills one minute. Each keeps its own
@@ -28,7 +29,7 @@ run's head commit. Land needs an open pull request into `main` with that head, a
 `/ff` approval of that commit and its checks passed, then fast-forwards `main`; a refusal is
 commented on the pull request. The output `landed` lets a caller's later job act on the land.
 
-Where the app `enterprise-r-land` is `main`'s only pusher, as on wl, the caller passes
+Where the app `enterprise-r-land` is `main`'s only pusher, as on wl and here, the caller passes
 `environment: land`: the environment, which only `main` may deploy from, holds the app's key,
 and the app pushes. Land runs from this repository's `main`, so whatever lands here runs with
 that key. Elsewhere `GITHUB_TOKEN` pushes. A repository still on the shared Fast-forward

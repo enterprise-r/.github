@@ -1,0 +1,16 @@
+name: Fast-forward
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions: {}
+
+jobs:
+  # Only a signal: Land checks the approval from main, and lands it.
+  fast-forward:
+    if: github.event.review.state == 'approved' && github.event.review.body == '/ff'
+    runs-on: ubuntu-slim
+    timeout-minutes: 1
+    steps:
+      - run: echo "Land checks this /ff approval from main"
