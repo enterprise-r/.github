@@ -17,5 +17,7 @@ jobs:
       issues: write
       pull-requests: write
     uses: enterprise-r/.github/.github/workflows/land.yml@main
+    # The land environment's secrets reach Land only through the caller's.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
     with:
       sha: ${{ github.event.workflow_run.head_sha }}

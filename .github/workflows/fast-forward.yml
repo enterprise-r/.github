@@ -6,8 +6,6 @@ on:
       landed:
         description: true when main was fast-forwarded.
         value: ${{ jobs.fast-forward.outputs.landed }}
-  pull_request_review:
-    types: [submitted]
 
 permissions: {}
 
