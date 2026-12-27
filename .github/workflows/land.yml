@@ -1,0 +1,110 @@
+name: Land
+
+on:
+  workflow_call:
+    inputs:
+      sha:
+        description: The head commit of the pull request a /ff approval names.
+        required: true
+        type: string
+      environment:
+        description: >-
+          The environment holding the app's key, where the app is main's only pusher. Without
+          one, GITHUB_TOKEN pushes.
+        default: ""
+        type: string
+    outputs:
+      landed:
+        description: true when main was fast-forwarded.
+        value: ${{ jobs.land.outputs.landed }}
+
+permissions: {}
+
+jobs:
+  land:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    # Only main may deploy to the environment, which holds the app's key: no run from a branch
+    # reaches it.
+    environment: ${{ inputs.environment }}
+    permissions:
+      checks: read
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      landed: ${{ steps.fast-forward.outcome == 'success' }}
+    steps:
+      # The caller's run is only a signal: everything is checked here, from main.
+      # Maintainers land, bots never (r/docs/system/access.md). The bots' account is an owner.
+      - name: Admit a maintainer's /ff approval of the head, with its checks passed
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '[.[]
+            | select(.state == "open" and .head.sha == env.SHA and .base.ref == "main")][0].number
+            // empty')
+          if [ -z "$pr" ]; then
+            echo "::error::no open pull request into main with head $SHA"; exit 1
+          fi
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          approved=
+          for login in $(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$pr/reviews" --jq '.[]
+              | select(.state == "APPROVED" and .body == "/ff" and .commit_id == env.SHA)
+              | .user.login'); do
+            [ "$login" != enterprise-r-bots ] || continue
+            role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" --jq .role_name)
+            case $role in maintain | admin) approved=$login ;; esac
+          done
+          if [ -z "$approved" ]; then
+            echo "::error::no /ff approval of $SHA by a maintainer"; exit 1
+          fi
+          failing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" --jq '.check_runs[]
+            | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name')
+          if [ -n "$failing" ]; then
+            echo "::error::checks not passed on $SHA: ${failing//$'\n'/ }"; exit 1
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
+        id: app
+        if: inputs.environment != ''
+        with:
+          client-id: ${{ vars.LAND_APP_CLIENT_ID }}
+          private-key: ${{ secrets.LAND_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      # Where it is main's only pusher, the app is bound by main's other rulesets.
+      - name: Fast-forward main
+        id: fast-forward
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          SHA: ${{ inputs.sha }}
+        run: gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$SHA" -F force=false
+      # A push marks the pull request merged, but leaves its issues open and its
+      # head branch in place.
+      - name: Close linked issues and delete the head branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.gate.outputs.pr }}
+        run: |
+          set -euo pipefail
+          gh pr view "$PR" --json closingIssuesReferences,headRefName > pr.json
+          jq -r '.closingIssuesReferences[]
+            | select(.repository.owner.login + "/" + .repository.name == env.GH_REPO)
+            | .number' pr.json | xargs -r -n1 gh issue close --reason completed
+          head=$(jq -r .headRefName pr.json)
+          GH_TOKEN=$PUSH_TOKEN gh api -X DELETE "repos/$GH_REPO/git/refs/heads/$head" ||
+            echo "Left $head in place"
+      - name: Report a refusal on the pull request
+        if: failure() && steps.gate.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.gate.outputs.pr }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh pr comment "$PR" --body "Not landed: $RUN"

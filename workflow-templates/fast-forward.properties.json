@@ -1,5 +1,5 @@
 {
   "name": "Fast-forward",
-  "description": "Call the organization fast-forward workflow.",
+  "description": "Signal a /ff approval to Land.",
   "iconName": "octicon-git-merge"
 }
