@@ -23,13 +23,14 @@ or Admin on the repository, fast-forwards `main`, closes the linked issues in th
 repository and deletes the head branch. A comment, or a review that comments or requests
 changes, lands nothing. `enterprise-r-bots` is refused. One of two workflows pushes:
 
-- **Land**, where the app `enterprise-r-land` is `main`'s only pusher, as on wl and here. The
-  repository's `/ff` job is only a signal, with no permissions. Its Land caller, on
-  `workflow_run` of it, runs from `main` and calls Land with the run's head commit and
-  `environment: land`, which only `main` may deploy from and which holds the app's key. Land
-  needs an open pull request into `main` with that head, a maintainer's `/ff` approval of that
-  commit and its checks passed, then the app pushes; a refusal is commented on the pull
-  request. Land runs from this repository's `main`, so whatever lands here runs with that key.
+- **Land**, on an r-land-gated repository (`r/sys/github/operations.md`), this one included,
+  where the app `enterprise-r-land` is `main`'s only pusher. The repository's `/ff` job is only
+  a signal, with no permissions. Its Land caller, on `workflow_run` of it, runs from `main` and
+  calls Land with the run's head commit and `environment: land`, which only `main` may deploy
+  from and which holds the app's key. Land needs an open pull request into `main` with that
+  head, a maintainer's `/ff` approval of that commit and its checks passed, then the app
+  pushes; a refusal is commented on the pull request. Land runs from this repository's `main`,
+  so whatever lands here runs with that key.
 - **Fast-forward** elsewhere, from the `Fast-forward` template: it runs from the pull request's
   branch and pushes with `GITHUB_TOKEN`. Its output `landed` lets a caller's later job act on
   the land, since its push starts no other workflow.
