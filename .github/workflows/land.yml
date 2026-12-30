@@ -53,10 +53,22 @@ jobs:
           if [ -z "$approved" ]; then
             echo "::error::no /ff approval of $SHA by a maintainer"; exit 1
           fi
-          failing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs" --jq '.check_runs[]
-            | select(.conclusion | IN("success", "skipped", "neutral") | not) | .name')
+          # Check only the latest run per (app, name) across all pages, preferring any
+          # incomplete run over completed ones and breaking ties by check-run id (GitHub
+          # can record a future started_at on skipped jobs).
+          failing=$(
+            gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?per_page=100" \
+              --jq '.check_runs[]' | jq -rs '
+                group_by([(.app.slug // ""), .name])
+                | map(max_by([(.status != "completed"), .id]))
+                | map(select(
+                    .status != "completed" or
+                    (.conclusion | IN("success", "skipped", "neutral") | not)
+                  ))
+                | .[].name'
+          )
           if [ -n "$failing" ]; then
-            echo "::error::checks not passed on $SHA: ${failing//$'\n'/ }"; exit 1
+            echo "::error::checks not passed on $SHA: ${failing//$'\n'/, }"; exit 1
           fi
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
         id: app
