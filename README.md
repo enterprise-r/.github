@@ -4,7 +4,7 @@ Shared workflows and defaults for the `enterprise-r` organization.
 
 Repositories call the reusable workflows in `.github/workflows/` with a thin caller.
 Bookkeeping also runs here, on this repository's own events, and Land through this repository's
-own callers, `ff.yml` and `ff-land.yml`.
+own callers, `ff.yml` and `land-here.yml`.
 
 Bookkeeping runs Assign, Worklines Status, Format and Lint, composite actions in
 `.github/actions/`, as steps of one job, so an event bills one minute. Each keeps its own
