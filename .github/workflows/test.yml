@@ -9,7 +9,8 @@ jobs:
   test:
     if: >-
       github.event.issue.pull_request &&
-      github.event.comment.body == '/test' &&
+      (github.event.comment.body == '/test' ||
+      startsWith(github.event.comment.body, '/test ')) &&
       (github.event.comment.user.login == github.event.issue.user.login ||
       contains(github.event.issue.assignees.*.login, github.event.comment.user.login))
     runs-on: ubuntu-slim
@@ -24,7 +25,97 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.comment.body }}
         run: |
           set -euo pipefail
-          ref=$(gh pr view "$PR" --json headRefName --jq .headRefName)
-          gh workflow run ci.yml --ref "$ref"
+          body=${BODY%$'\n'}
+          body=${body%$'\r'}
+          case $body in
+            *$'\n'* | *$'\r'*) echo "::error::/test takes a single line of tags"; exit 1 ;;
+          esac
+          read -r -a words <<< "$body"
+          if [ "${words[0]:-}" != "/test" ]; then
+            echo "::error::unexpected command: ${words[0]:-}"
+            exit 1
+          fi
+          tags=("${words[@]:1}")
+          if [ "${#tags[@]}" -eq 0 ]; then
+            tags=(ci)
+          fi
+
+          pr_info=$(
+            gh pr view "$PR" --json headRefName,isCrossRepository,state \
+              --jq '[.headRefName, (.isCrossRepository | tostring), .state] | @tsv'
+          )
+          IFS=$'\t' read -r ref cross state <<< "$pr_info"
+          if [ "$state" != OPEN ]; then
+            echo "::error::cannot run /test on a ${state,,} pull request"
+            exit 1
+          fi
+          if [ "$cross" = true ]; then
+            echo "::error::cannot run /test on a fork pull request; graft it onto a workline first"
+            exit 1
+          fi
+
+          # Active workflows present on the default branch: /actions/workflows keeps deleted
+          # files as active, while contents/ alone does not reflect disabled workflows.
+          files=$(
+            gh api "repos/$GH_REPO/contents/.github/workflows" \
+              --jq '.[] | select(.type == "file") | .path'
+          )
+          active=$(
+            gh api --paginate "repos/$GH_REPO/actions/workflows" \
+              --jq '.workflows[] | select(.state == "active") | .path'
+          )
+          mapfile -t paths < <(
+            comm -12 <(printf '%s\n' "$files" | sort -u) <(printf '%s\n' "$active" | sort -u)
+          )
+          avail=()
+          for p in "${paths[@]}"; do
+            case $p in
+              .github/workflows/ci.yml) avail+=("ci") ;;
+              .github/workflows/test-*.yml)
+                t=${p#.github/workflows/test-}
+                t=${t%.yml}
+                if [[ $t != ci && $t =~ ^[a-z0-9-]+$ ]]; then
+                  avail+=("$t")
+                fi
+                ;;
+            esac
+          done
+
+          workflows=()
+          seen=" "
+          for tag in "${tags[@]}"; do
+            if [[ ! $tag =~ ^[a-z0-9-]+$ ]]; then
+              echo "::error::invalid test tag: $tag"
+              exit 1
+            fi
+            if [ "$tag" = ci ]; then
+              wf=ci.yml
+            else
+              wf="test-$tag.yml"
+            fi
+            found=false
+            for p in "${paths[@]}"; do
+              if [ "$p" = ".github/workflows/$wf" ]; then
+                found=true
+                break
+              fi
+            done
+            if [ "$found" != true ]; then
+              echo "::error::unknown test tag: $tag (available: ${avail[*]:-none})"
+              exit 1
+            fi
+            case $seen in
+              *" $wf "*) ;;
+              *)
+                seen+="$wf "
+                workflows+=("$wf")
+                ;;
+            esac
+          done
+
+          for wf in "${workflows[@]}"; do
+            gh workflow run "$wf" --ref "$ref"
+          done

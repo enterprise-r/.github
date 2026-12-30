@@ -35,11 +35,14 @@ changes, lands nothing. `enterprise-r-bots` is refused. One of two workflows pus
   branch and pushes with `GITHUB_TOKEN`. Its output `landed` lets a caller's later job act on
   the land, since its push starts no other workflow.
 
-A `/test` comment on a pull request starts that repository's CI. The run posts a `CI (/test)`
-check on the head commit, in progress as soon as it starts. Repositories add the action in
-`.github/actions/test-check` to each CI job, first with `status: in_progress` and last, under
-`always()`, with `status: completed`. It does nothing on any other run. The `name` input,
-default `CI (/test)`, lets each job post its own check.
+A `/test` comment on a pull request starts that repository's `ci.yml`; `/test <tag> ...` starts
+each named `test-<tag>.yml` (`ci` for `ci.yml`), skipping `ci.yml` unless named, and refuses
+fork or closed pull requests. GitHub leaves `workflow_dispatch` job runs out of pull request
+checks, so each run posts its own check on the head commit, in progress as soon as it starts.
+Repositories add the action in `.github/actions/test-check` to each CI job, first with
+`status: in_progress` and last, under `always()`, with `status: completed`. It does nothing on
+any other run. The `name` input, default `CI (/test)`, lets each job post its own check with a
+name distinct from the job's.
 
 A CI that builds on a push to `main` skips the build when it already succeeded on that commit,
 as on the pull request of a fast-forward. A gate job runs the action in `.github/actions/built`
