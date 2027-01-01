@@ -7,7 +7,5 @@ rules:
     config:
       policies:
         "actions/*": ref-pin
-        "astral-sh/*": ref-pin
-        "jdx/*": ref-pin
         "enterprise-r/*": any
         "*": hash-pin
