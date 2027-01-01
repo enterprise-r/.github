@@ -22,18 +22,12 @@ jobs:
           permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The run pushes the bump with these credentials.
-          token: ${{ steps.app.outputs.token }} # zizmor: ignore[artipacked]
+          persist-credentials: false
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           working_directory: formatters
       - run: |
           set -euo pipefail
-          bot="${APP_SLUG}[bot]"
-          id=$(gh api "users/$bot" --jq .id)
-          git config user.name "$bot"
-          git config user.email "$id+$bot@users.noreply.github.com"
-
           (
             cd formatters
             mise outdated --bump --no-global
@@ -60,11 +54,32 @@ jobs:
           git diff -- "${pins[@]}"
 
           branch="tools-bump-$(date +%Y-%m)"
-          git switch -c "$branch"
-          git commit -m "Bump formatter and linter pins" -- "${pins[@]}"
-          git push -u origin "$branch"
-          gh pr create --base main --title "Bump formatter and linter pins" \
-            --body "Monthly bump of the formatters/mise.toml and linters/mise.toml pins"
+          # GitHub signs a commit it creates for the app.
+          repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+          head=$(git rev-parse HEAD)
+          formatters=$(base64 <formatters/mise.toml | tr -d '\n')
+          linters=$(base64 <linters/mise.toml | tr -d '\n')
+          gh api --silent "repos/$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$head"
+          if ! {
+            # shellcheck disable=SC2016 # GraphQL variables
+            gh api graphql --silent -f query='
+              mutation($repo:String!,$branch:String!,$head:GitObjectID!,$message:String!,$formatters:Base64String!,$linters:Base64String!) {
+                createCommitOnBranch(input: {
+                  branch: {repositoryNameWithOwner: $repo, branchName: $branch}
+                  expectedHeadOid: $head
+                  message: {headline: $message}
+                  fileChanges: {additions: [{path:"formatters/mise.toml",contents:$formatters},{path:"linters/mise.toml",contents:$linters}]}
+                }) { commit { oid } }
+              }' \
+              -f repo="$repo" -f branch="$branch" -f head="$head" \
+              -f message="Bump formatter and linter pins [$branch]" \
+              -f formatters="$formatters" \
+              -f linters="$linters" &&
+              gh pr create --base main --head "$branch" --title "Bump formatter and linter pins" \
+                --body "Monthly bump of the formatters/mise.toml and linters/mise.toml pins"
+          }; then
+            gh api --silent -X DELETE "repos/$repo/git/refs/heads/$branch"
+            exit 1
+          fi
         env:
-          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           GH_TOKEN: ${{ steps.app.outputs.token }}
