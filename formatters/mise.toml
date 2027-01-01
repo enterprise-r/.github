@@ -1,5 +1,5 @@
 [tools]
-biome = "2.6.11"
-"npm:prettier" = "3.10.2"
-ruff = "0.17.7"
+biome = "2.6.12"
+"npm:prettier" = "3.10.3"
+ruff = "0.17.8"
 shfmt = "3.15.0"
